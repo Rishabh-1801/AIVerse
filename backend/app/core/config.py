@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import logging
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import List
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger("aiverse.config")
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-DATA_DIR = BACKEND_DIR / "data"
+IS_VERCEL = bool(os.getenv("VERCEL"))
+DATA_DIR = Path("/tmp/aiverse") if IS_VERCEL else BACKEND_DIR / "data"
 
 _INSECURE_DEFAULTS = {
     "aiverse-dev-secret-key-change-in-production-9f8e7d6c",
@@ -38,7 +41,19 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
 
     DATABASE_URL: str = f"sqlite:///{(DATA_DIR / 'aiverse.db').as_posix()}"
-    REDIS_URL: str = "redis://localhost:6379/0"
+    REDIS_URL: str = "" if IS_VERCEL else "redis://localhost:6379/0"
+
+    @field_validator("DATABASE_URL", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        if not isinstance(value, str):
+            return value
+        url = value.strip()
+        if url.startswith("postgres://"):
+            return "postgresql+psycopg://" + url[len("postgres://"):]
+        if url.startswith("postgresql://") and "+psycopg" not in url and "+asyncpg" not in url:
+            return "postgresql+psycopg://" + url[len("postgresql://"):]
+        return url
 
     # Rate limiting (requests per 60s window)
     RATE_LIMIT_ENABLED: bool = True

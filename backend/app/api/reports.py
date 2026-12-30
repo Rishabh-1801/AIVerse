@@ -167,11 +167,24 @@ def download_report_pdf(
     )
     if not rep:
         raise HTTPException(status_code=404, detail="Report not found.")
-    if not rep.pdf_path or not Path(rep.pdf_path).exists():
-        raise HTTPException(status_code=404, detail="PDF file not found on disk.")
+    settings = get_settings()
+    pdf_path = Path(rep.pdf_path) if rep.pdf_path else Path(settings.REPORT_DIR) / f"aiverse-report-{rep.id[:8]}.pdf"
+    if not pdf_path.exists():
+        # Regenerate PDF from persisted DB summary (handles ephemeral serverless /tmp seamlessly)
+        pdf_path = Path(settings.REPORT_DIR) / f"aiverse-report-{rep.id[:8]}.pdf"
+        generate_research_pdf(
+            pdf_path,
+            title=rep.title,
+            objective=rep.objective or "",
+            methodology=rep.methodology or "",
+            limitations=rep.limitations or "",
+            conclusions=rep.conclusions or "",
+            summary=rep.summary_json or {},
+            is_demo=bool(rep.is_demo),
+        )
     safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in rep.title)[:60]
     return FileResponse(
-        rep.pdf_path,
+        str(pdf_path),
         media_type="application/pdf",
         filename=f"{safe_name}.pdf",
     )
