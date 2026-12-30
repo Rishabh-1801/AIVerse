@@ -12,6 +12,9 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 def configure_logging(debug: bool = True) -> None:
     level = logging.DEBUG if debug else logging.INFO
+    # Prevent outgoing HTTP client libraries from logging full URLs or sensitive request details
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
     root = logging.getLogger()
     if root.handlers:
         root.setLevel(level)

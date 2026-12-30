@@ -44,7 +44,8 @@ class GeminiProviderAdapter(BaseProviderAdapter):
         start = time.perf_counter()
         try:
             async with httpx.AsyncClient(timeout=45.0) as client:
-                resp = await client.post(url, params={"key": self.api_key}, json=payload)
+                # Pass API key in header (never query string) so it cannot leak into HTTP access/debug logs
+                resp = await client.post(url, headers={"x-goog-api-key": self.api_key}, json=payload)
         except httpx.TimeoutException as exc:
             raise ProviderError(f"Gemini API request timed out: {exc}", code="timeout", status_code=504) from exc
         except httpx.HTTPError as exc:
