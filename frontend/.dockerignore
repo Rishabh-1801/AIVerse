@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+.env
+.env.*
+*.log
+*.tsbuildinfo
+.git/
+Dockerfile
+.dockerignore
+README.md
