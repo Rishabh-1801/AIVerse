@@ -19,6 +19,14 @@ router = APIRouter(prefix="/models", tags=["Models & Providers"])
 
 def _provider_out(p: ModelProvider, db: Session, user: User) -> ProviderOut:
     org_id = user.organization_id
+    has_org_key = False
+    if org_id:
+        row = (
+            db.query(OrgProviderKey)
+            .filter(OrgProviderKey.organization_id == org_id, OrgProviderKey.provider_id == p.id)
+            .first()
+        )
+        has_org_key = bool(row and row.encrypted_api_key)
     effective_key = resolve_api_key(p, db=db, organization_id=org_id)
     settings = get_settings()
     env_set = env_key_is_set(p.provider_type) and (settings.ALLOW_GLOBAL_ENV_KEYS_FOR_ALL_ORGS or not settings.is_production)
@@ -29,6 +37,14 @@ def _provider_out(p: ModelProvider, db: Session, user: User) -> ProviderOut:
     else:
         availability = "missing_key"
 
+    # Never reveal prefix/suffix characters of a shared server env key to tenant orgs
+    if not effective_key:
+        masked = ""
+    elif has_org_key:
+        masked = mask_secret(effective_key)
+    else:
+        masked = "Shared (server)"
+
     return ProviderOut(
         id=p.id,
         name=p.name,
@@ -36,7 +52,7 @@ def _provider_out(p: ModelProvider, db: Session, user: User) -> ProviderOut:
         base_url=p.base_url,
         is_enabled=p.is_enabled,
         has_api_key=bool(effective_key),
-        api_key_masked=mask_secret(effective_key) if effective_key else "",
+        api_key_masked=masked,
         env_key_configured=env_set,
         availability=availability,
         model_count=len(p.models),
